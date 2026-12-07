@@ -82,84 +82,11 @@ log::trace ()
 }
 
 
-################
-### Anaconda ###
-################
-
-anaconda::_get_read_config ()
-{
-    declare ks_path
-
-    # Check for locations
-    if [[ -f "${HOME}/anaconda-ks.cfg" ]]; then
-        ks_path="${HOME}/anaconda-ks.cfg"
-    else
-        ks_path="/root/anaconda-ks.cfg"
-    fi
-
-    # Check for write permission
-    if [[ -r "${ks_path}" ]]; then
-        cat "${ks_path}"
-    else
-        run0 cat "${ks_path}"
-    fi
-}
-
-anaconda::parse ()
-{
-    declare in_packages=1
-
-    while IFS= read -r line; do
-        line="${line%%#*}"                       # Strip comments
-        line="${line#"${line%%[![:space:]]*}"}"  # Trim leading spaces
-        line="${line%"${line##*[![:space:]]}"}"  # Trim trailing spaces
-        line="${line%$'\r'}"                     # Strip Windows CRLF
-
-        [[ -z "${line}" ]] && continue
-
-        if [[ "${line}" =~ ^%packages ]]; then
-            in_packages=0
-            continue
-        elif [[ "${line}" =~ ^%end ]] && [[ ${in_packages} ]]; then
-            break
-        fi
-
-        [[ $in_packages -eq 0 ]] && printf "%s\n" "${line}"
-    done <<< "$( anaconda::_get_read_config )"
-}
-
-
-##############
-### Engine ###
-##############
-
-engine::list ()
-{
-    declare -a ks_environments=()
-    declare -a ks_groups=()
-    declare -a ks_excluded_packages=()
-    declare -a ks_standalone_packages=()
-
-    # Sort into categories
-    while IFS= read -r line; do
-        case "$line" in
-            @^* ) ks_environments+=("${line#@^}") ;;
-            @*  ) ks_groups+=("${line#@}") ;;
-            -*  ) ks_excluded_packages+=("${line#-}") ;;
-            *   ) ks_standalone_packages+=("$line") ;;
-        esac
-    done <<< "$( anaconda::parse )"
-}
-
-
 ############
 ### Main ###
 ############
 
-declare -Ar ACTIONS=(
-    ["list"]="engine::list"
-)
-
+declare -Ar ACTIONS=()
 
 main::main ()
 {
